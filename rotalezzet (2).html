@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gomşu | V24 God Eye Admin</title>
+    <style>
+        :root { --p: #e67e22; --s: #27ae60; --r: #c0392b; --y: #f1c40f; --blue: #2980b9; --bg: #f4f7f6; --card-bg: #ffffff; --text: #333; --nav-bg: #2c3e50; --border: #ddd; }
+        .dark-mode { --bg: #121212; --card-bg: #1e1e1e; --text: #e0e0e0; --nav-bg: #000; --border: #333; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; transition: 0.3s; }
+        nav { background: var(--nav-bg); padding: 1rem 5%; color: white; display: flex; justify-content: space-between; align-items: center; position: sticky; top:0; z-index: 1000; }
+        .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; }
+        .card { background: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 20px; border: 1px solid var(--border); }
+        .page { display: none; } .active { display: block; }
+        input, select, button { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid var(--border); border-radius: 8px; box-sizing: border-box; background: var(--card-bg); color: var(--text); }
+        button { background: var(--p); color: white; border: none; cursor: pointer; font-weight: bold; }
+        .btn-red { background: var(--r); } .btn-green { background: var(--s); } .btn-blue { background: var(--blue); } .btn-sm { width: auto; padding: 5px 12px; font-size: 12px; }
+        .flex { display: flex; gap: 15px; } .col { flex: 1; }
+        .stat-card { background: var(--nav-bg); color: white; padding: 15px; border-radius: 10px; text-align: center; border-bottom: 4px solid var(--p); }
+        .stat-card b { font-size: 20px; color: var(--y); }
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; color: white; background: var(--blue); }
+        .item-list { font-size: 12px; color: #777; margin: 5px 0; font-style: italic; }
+        #toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; }
+        .toast { background: var(--nav-bg); color: white; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 5px solid var(--p); animation: slide 0.3s ease; }
+        .chat-box { height: 180px; overflow-y: auto; border: 1px solid var(--border); padding: 10px; background: rgba(0,0,0,0.03); margin-bottom: 10px; border-radius: 8px; }
+        .admin-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+        .admin-table th, .admin-table td { border: 1px solid var(--border); padding: 8px; text-align: left; }
+        .admin-table th { background: rgba(0,0,0,0.05); }
+        @keyframes slide { from { transform: translateX(100%); } to { transform: translateX(0); } }
+    </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<nav>
+    <h2 style="margin:0;">🍔 RotaLezzet <small>Lezzetin rotası belli</small></h2>
+    <div style="display: flex; align-items: center; gap: 15px;">
+        <label>🌙</label><input type="checkbox" id="dark-toggle" onchange="toggleDarkMode()" style="width:auto;">
+        <span id="user-display" style="font-weight:bold; color:var(--y);"></span>
+        <button onclick="location.reload()" id="logout-btn" class="btn-red btn-sm" style="display:none;">Çıkış</button>
+    </div>
+</nav>
+
+<div class="container">
+    <div id="auth-page" class="page active">
+        <div class="card" style="max-width: 400px; margin: 50px auto; text-align: center;">
+            <h1 style="color:var(--p)">Sistem Girişi</h1>
+            <input type="text" id="username" placeholder="Kullanıcı Adı">
+            <input type="password" id="password" placeholder="Şifre">
+            <select id="role">
+                <option value="customer">Müşteri</option>
+                <option value="owner">Dükkan Sahibi</option>
+                <option value="courier">Kurye</option>
+            </select>
+            <button onclick="login()">GİRİŞ / KAYIT</button>
+        </div>
+    </div>
+
+    <div id="customer-page" class="page">
+        <div class="flex">
+            <div class="col" style="flex: 2;">
+                <div class="card" style="background: var(--blue); color:white; display:flex; justify-content:space-between; align-items:center;">
+                    <span>💳 Bakiyem: <b id="wallet-balance">0 TL</b></span>
+                    <button class="btn-green btn-sm" onclick="addMoney()">+ Para Yükle</button>
+                </div>
+                <div id="customer-res-list"></div>
+            </div>
+            <div class="col">
+                <div class="card">
+                    <h3>Sepetim 🛒</h3>
+                    <div id="cart-items" style="font-size: 14px;"></div>
+                    <input type="text" id="coupon-input" placeholder="Kupon" onkeyup="updateCart()">
+                    <h3 id="cart-total" style="color:var(--p)">0.00 TL</h3>
+                    <button id="buy-btn" class="btn-green" style="display:none;" onclick="processOrder()">SİPARİŞİ TAMAMLA</button>
+                </div>
+                <div class="card"><h4>Siparişlerim</h4><div id="customer-orders"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="owner-page" class="page">
+        <div class="flex">
+            <div class="col stat-card">Net Kazanç: <br><b id="owner-earn">0 TL</b></div>
+            <div class="col stat-card">Dükkan Puanı: <br><b id="owner-rating">0.0</b></div>
+        </div>
+        <div class="flex" style="margin-top:20px;">
+            <div class="col card"><h3>Siparişler</h3><div id="owner-orders-list"></div></div>
+            <div class="col card">
+                <h3>Menü & Yorumlar</h3>
+                <input type="text" id="food-name" placeholder="Yemek">
+                <input type="number" id="food-price" placeholder="Fiyat">
+                <button onclick="addItem()">Ekle</button>
+                <div id="owner-menu-list"></div>
+                <hr>
+                <h4>Yorumlar</h4>
+                <div id="owner-reviews-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="courier-page" class="page">
+        <div class="flex">
+            <div class="col stat-card">Maaşım: <br><b id="courier-earn">0 TL</b></div>
+            <div class="col stat-card">Teslimatlar</div>
+        </div>
+        <div class="flex" style="margin-top:20px;">
+            <div class="col card"><h3>📦 Havuz</h3><div id="courier-pool"></div></div>
+            <div class="col card"><h3>🚲 Üzerimdekiler</h3><div id="courier-active"></div></div>
+        </div>
+    </div>
+
+    <div id="admin-page" class="page">
+        <div class="card" style="background:var(--nav-bg); color:white; text-align:center;">
+            <h2>Admin Kasa (%10)</h2>
+            <h1 style="color:var(--y)" id="admin-vault">0 TL</h1>
+            <button class="btn-red btn-sm" onclick="localStorage.clear(); location.reload();">SİSTEMİ SIFIRLA</button>
+        </div>
+        
+        <div class="card">
+            <h3>👥 Tüm Kayıtlı Kullanıcılar</h3>
+            <div style="overflow-x: auto;">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Kullanıcı Adı</th>
+                            <th>Rol</th>
+                            <th>Bakiye/Menü Bilgisi</th>
+                            <th>Şifre</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-users-list"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="chat-modal" class="card" style="display:none; position:fixed; bottom:20px; right:20px; width:300px; z-index:2000; border: 2px solid var(--p);">
+        <b>💬 Canlı Destek</b> <button onclick="closeChat()" class="btn-red btn-sm" style="float:right;">X</button>
+        <div id="chat-messages" class="chat-box"></div>
+        <div class="flex"><input type="text" id="chat-input"><button onclick="sendMsg()" class="btn-blue btn-sm">></button></div>
+    </div>
+</div>
+
+<script>
+    let users = JSON.parse(localStorage.getItem('users')) || [];
+    let restaurants = JSON.parse(localStorage.getItem('restaurants')) || {}; 
+    let orders = JSON.parse(localStorage.getItem('orders')) || [];
+    let reviews = JSON.parse(localStorage.getItem('reviews')) || [];
+    let chatLogs = JSON.parse(localStorage.getItem('chatLogs')) || {};
+    let coupons = { "INDIRIM10": 0.9, "PuanAvcisi": 0.5 };
+    let currentUser = null, cart = [], activeChatId = null;
+
+    const save = () => {
+        localStorage.setItem('users', JSON.stringify(users));
+        localStorage.setItem('restaurants', JSON.stringify(restaurants));
+        localStorage.setItem('orders', JSON.stringify(orders));
+        localStorage.setItem('reviews', JSON.stringify(reviews));
+        localStorage.setItem('chatLogs', JSON.stringify(chatLogs));
+    }
+
+    const showToast = (m) => {
+        const d = document.createElement('div'); d.className = 'toast'; d.innerText = m;
+        document.getElementById('toast-container').appendChild(d); setTimeout(()=>d.remove(), 2500);
+    }
+
+    function toggleDarkMode() {
+        document.body.classList.toggle('dark-mode');
+        localStorage.setItem('darkMode', document.body.classList.contains('dark-mode')?'on':'off');
+    }
+
+    function login() {
+        const u = document.getElementById('username').value.trim(), p = document.getElementById('password').value, r = document.getElementById('role').value;
+        if(!u || !p) return;
+        if(u === "admin" && p === "123") { currentUser = { username: "admin", role: "admin", balance: 0 }; }
+        else {
+            let user = users.find(x => x.username === u);
+            if(!user) { user = { username: u, password: p, role: r, balance: 1000 }; users.push(user); save(); }
+            else if(user.password !== p) return showToast("Hatalı!");
+            currentUser = user;
+        }
+        document.querySelectorAll('.page').forEach(pg => pg.classList.remove('active'));
+        document.getElementById(currentUser.role + "-page").classList.add('active');
+        document.getElementById('user-display').innerText = currentUser.username.toUpperCase();
+        document.getElementById('logout-btn').style.display = "block";
+        refresh();
+    }
+
+    function refresh() {
+        orders = JSON.parse(localStorage.getItem('orders')) || [];
+        if(currentUser.role === 'customer') { renderCustomer(); updateWallet(); }
+        if(currentUser.role === 'owner') renderOwner();
+        if(currentUser.role === 'courier') renderCourier();
+        if(currentUser.role === 'admin') renderAdmin();
+    }
+
+    // --- MÜŞTERİ ---
+    function renderCustomer() {
+        const list = document.getElementById('customer-res-list'); list.innerHTML = "";
+        for(let res in restaurants) {
+            let rvs = reviews.filter(rv => rv.res === res);
+            let avg = rvs.length ? (rvs.reduce((s,r)=>s+r.star,0)/rvs.length).toFixed(1) : "0.0";
+            let h = `<div class="card"><h4>🏪 ${res} (⭐ ${avg})</h4><hr>`;
+            restaurants[res].forEach(i => h += `<div class="flex"><span>${i.name} - ${i.price} TL</span><button class="btn-sm" onclick="addToCart('${res}','${i.name}',${i.price})">Ekle</button></div>`);
+            list.innerHTML += h + "</div>";
+        }
+        renderCustomerOrders();
+    }
+    function addToCart(res, n, p) { if(cart.length > 0 && cart[0].res !== res) return showToast("Farklı dükkan!"); cart.push({res, n, p}); updateCart(); }
+    function removeFromCart(idx) { cart.splice(idx, 1); updateCart(); }
+    function updateCart() {
+        let t = cart.reduce((s,i)=>s+i.p, 0), cp = document.getElementById('coupon-input').value;
+        if(coupons[cp]) t *= coupons[cp];
+        document.getElementById('cart-items').innerHTML = cart.map((c, idx)=>`<div class="flex" style="justify-content:space-between;"><span>• ${c.n}</span><button class="btn-red btn-sm" onclick="removeFromCart(${idx})" style="padding:2px 6px;">X</button></div>`).join('');
+        document.getElementById('cart-total').innerText = t.toFixed(2) + " TL";
+        document.getElementById('buy-btn').style.display = cart.length > 0 ? "block" : "none";
+    }
+    function processOrder() {
+        let t = parseFloat(document.getElementById('cart-total').innerText);
+        if(currentUser.balance < t) return showToast("Bakiye Az!");
+        currentUser.balance -= t;
+        users.find(u => u.username === currentUser.username).balance = currentUser.balance;
+        orders.push({ id: Date.now(), customer: currentUser.username, res: cart[0].res, items: cart.map(i=>i.n), total: t, status: 'Hazırlanıyor', courier: null });
+        save(); cart = []; updateCart(); refresh();
+    }
+    function renderCustomerOrders() {
+        document.getElementById('customer-orders').innerHTML = orders.filter(o => o.customer === currentUser.username).reverse().map(o => `
+            <div style="border-bottom:1px solid #ddd; padding:10px 0;">
+                <b>${o.res}</b> <span class="badge">${o.status}</span>
+                <div class="item-list">İçerik: ${o.items.join(', ')}</div>
+                <div class="flex" style="margin-top:5px;">
+                    <button class="btn-sm btn-blue" onclick="openChat(${o.id})">💬 Destek</button>
+                    ${o.status !== 'Teslim Edildi' ? `<button class="btn-sm btn-red" onclick="refundOrder(${o.id})">❌ İptal/İade</button>` : ''}
+                    ${o.status === 'Teslim Edildi' ? `<button class="btn-sm btn-green" onclick="addReviewPrompt('${o.res}')">⭐ Puan Ver</button>` : ''}
+                </div>
+            </div>`).join('');
+    }
+    function addReviewPrompt(res) {
+        let m = prompt("Yorumunuz:"); let s = parseInt(prompt("Puan (1-5):"));
+        if(m && s) { reviews.push({res, user: currentUser.username, msg: m, star: s}); save(); refresh(); }
+    }
+    function refundOrder(id) {
+        let oIdx = orders.findIndex(x => x.id === id);
+        let o = orders[oIdx];
+        users.find(u => u.username === o.customer).balance += o.total;
+        orders.splice(oIdx, 1); save(); refresh();
+    }
+    function updateWallet() { document.getElementById('wallet-balance').innerText = currentUser.balance.toFixed(2) + " TL"; }
+    function addMoney() { currentUser.balance += 500; users.find(u=>u.username===currentUser.username).balance=currentUser.balance; save(); updateWallet(); }
+
+    // --- DÜKKAN ---
+    function renderOwner() {
+        const myDone = orders.filter(o => o.res === currentUser.username && o.status === 'Teslim Edildi');
+        document.getElementById('owner-earn').innerText = myDone.reduce((s,o) => s + (o.total * 0.7), 0).toFixed(2) + " TL";
+        let rvs = reviews.filter(r => r.res === currentUser.username);
+        let avg = rvs.length ? (rvs.reduce((s,r)=>s+r.star,0)/rvs.length).toFixed(1) : "0.0";
+        document.getElementById('owner-rating').innerText = avg;
+        document.getElementById('owner-reviews-list').innerHTML = rvs.map(r => `<div><b>${r.user}:</b> ${r.msg} (⭐${r.star})</div>`).join('<hr>');
+        document.getElementById('owner-orders-list').innerHTML = orders.filter(o => o.res === currentUser.username && o.status !== 'Teslim Edildi').reverse().map(o => `
+            <div class="card"><b>${o.customer}</b> <span class="badge">${o.status}</span><div class="item-list">${o.items.join(', ')}</div>
+            ${o.status==='Hazırlanıyor'?`<button class="btn-green btn-sm" onclick="setStatus(${o.id},'Kurye Bekliyor')">Hazır</button>`:''}
+            <button class="btn-sm btn-blue" onclick="openChat(${o.id})">💬</button></div>`).join('');
+        document.getElementById('owner-menu-list').innerHTML = (restaurants[currentUser.username] || []).map((i,idx)=>`<div>${i.name} - ${i.price}TL <button class="btn-red btn-sm" onclick="removeItem(${idx})">X</button></div>`).join('');
+    }
+    function addItem() {
+        const n = document.getElementById('food-name').value, p = parseInt(document.getElementById('food-price').value);
+        if(!restaurants[currentUser.username]) restaurants[currentUser.username] = [];
+        restaurants[currentUser.username].push({name:n, price:p}); save(); refresh();
+    }
+    function removeItem(idx) { restaurants[currentUser.username].splice(idx, 1); save(); refresh(); }
+
+    // --- KURYE ---
+    function renderCourier() {
+        const myDone = orders.filter(o => o.courier === currentUser.username && o.status === 'Teslim Edildi');
+        document.getElementById('courier-earn').innerText = myDone.reduce((s,o) => s + (o.total * 0.2), 0).toFixed(2) + " TL";
+        document.getElementById('courier-pool').innerHTML = orders.filter(o => o.status === 'Kurye Bekliyor' && !o.courier).map(o => `<div class="card">${o.res} -> ${o.customer}<br><button class="btn-blue btn-sm" onclick="takeOrder(${o.id})">Al</button></div>`).join('');
+        document.getElementById('courier-active').innerHTML = orders.filter(o => o.courier === currentUser.username && o.status === 'Yolda').map(o => `<div class="card">${o.customer} <button class="btn-green btn-sm" onclick="setStatus(${o.id},'Teslim Edildi')">Teslim Et</button></div>`).join('');
+    }
+    function takeOrder(id) { let o=orders.find(x=>x.id===id); o.courier=currentUser.username; o.status='Yolda'; save(); refresh(); }
+    function setStatus(id, s) { orders.find(o=>o.id===id).status = s; save(); refresh(); }
+
+    // --- ADMIN (GÜNCELLENEN KISIM) ---
+    function renderAdmin() {
+        let tax = orders.filter(o => o.status === 'Teslim Edildi').reduce((s,o) => s + (o.total * 0.1), 0);
+        document.getElementById('admin-vault').innerText = tax.toFixed(2) + " TL";
+
+        let userHtml = "";
+        users.forEach(u => {
+            let info = "";
+            if(u.role === 'customer') info = `💰 Bakiye: ${u.balance.toFixed(2)} TL`;
+            if(u.role === 'owner') info = `🍴 Menü: ${restaurants[u.username] ? restaurants[u.username].length : 0} Ürün`;
+            if(u.role === 'courier') {
+                let myDone = orders.filter(o => o.courier === u.username && o.status === 'Teslim Edildi');
+                info = `🚲 Kazanç: ${myDone.reduce((s,o)=>s+(o.total*0.2),0).toFixed(2)} TL`;
+            }
+
+            userHtml += `
+                <tr>
+                    <td><b>${u.username}</b></td>
+                    <td><span class="badge">${u.role}</span></td>
+                    <td>${info}</td>
+                    <td><small>${u.password}</small></td>
+                </tr>`;
+        });
+        document.getElementById('admin-users-list').innerHTML = userHtml;
+    }
+
+    // --- CHAT ---
+    function openChat(id) { activeChatId = id; document.getElementById('chat-modal').style.display='block'; renderChat(); }
+    function closeChat() { document.getElementById('chat-modal').style.display='none'; }
+    function sendMsg() {
+        const t = document.getElementById('chat-input').value; if(!t) return;
+        if(!chatLogs[activeChatId]) chatLogs[activeChatId] = [];
+        chatLogs[activeChatId].push({s: currentUser.username, t: t});
+        document.getElementById('chat-input').value = ''; save(); renderChat();
+    }
+    function renderChat() {
+        document.getElementById('chat-messages').innerHTML = (chatLogs[activeChatId] || []).map(m => `<div><b>${m.s}:</b> ${m.t}</div>`).join('');
+        document.getElementById('chat-messages').scrollTop = 9999;
+    }
+</script>
+</body>
+</html>
